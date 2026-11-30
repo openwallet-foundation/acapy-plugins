@@ -100,8 +100,11 @@ Have a CA sign the CSR, then import the chain with `POST /x509/certificates`:
 
 Consumers can import certificate selection, chain formatting, records and
 `X509Error` from `x509_certs`. `select_certificate` selects a certificate
-for a multikey and purpose whose validity covers the requested expiry,
-preferring the earliest expiry and then the earliest start date.
+for a multikey and purpose whose stored chain is valid from now through the
+requested expiry. That includes a stored root that x5c omits, because verifiers
+commonly reject a chain whose root has expired. Among qualifying certificates,
+the one whose chain expires first wins, then the one whose chain became valid
+first.
 
 ## Development
 
