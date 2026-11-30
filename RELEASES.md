@@ -2,6 +2,27 @@
 
 > **Note:** Release notes are also published as [GitHub Releases](https://github.com/openwallet-foundation/acapy-plugins/releases). This file may be phased out in favor of the CHANGELOG and release tags; feedback welcome.
 
+## ACA-Py Release 1.8.0
+
+| Plugin Name | Supported ACA-Py Release |
+| --- | --- |
+|basicmessage_storage | 1.8.0|
+|cache_redis | 1.8.0|
+|cheqd | 1.8.0|
+|connection_update | 1.8.0|
+|connections | 1.8.0|
+|issue_credential | 1.8.0|
+|firebase_push_notifications | 1.8.0|
+|hedera | 1.8.0|
+|multitenant_provider | 1.8.0|
+|oid4vc | 1.8.0|
+|present_proof | 1.8.0|
+|redis_events | 1.8.0|
+|rpc | 1.8.0|
+|status_list | 1.8.0|
+|webvh | 1.8.0|
+|x509_certs | 1.8.0|
+
 ## ACA-Py Release 1.7.0
 
 | Plugin Name | Supported ACA-Py Release |
