@@ -35,7 +35,7 @@ services:
 
 
   redis-cluster:
-    image: redis:latest
+    image: redis:8.10
     container_name: cluster
     command: >
       redis-cli --cluster create
@@ -60,7 +60,7 @@ services:
       - redis-node-6
 
   redis-node-1:
-    image: redis:latest
+    image: redis:8.10
     container_name: node1
     command: [ "redis-server", "/conf/redis.conf", "--port 6380" ]
     environment:
@@ -74,7 +74,7 @@ services:
         ipv4_address: ${SUBNET_PREFIX:-172.28}.0.101
 
   redis-node-2:
-    image: redis:latest
+    image: redis:8.10
     container_name: node2
     command: [ "redis-server", "/conf/redis.conf", "--port 6381" ]
     environment:
@@ -88,7 +88,7 @@ services:
         ipv4_address: ${SUBNET_PREFIX:-172.28}.0.102
 
   redis-node-3:
-    image: redis:latest
+    image: redis:8.10
     container_name: node3
     command: [ "redis-server", "/conf/redis.conf", "--port 6382" ]
     environment:
@@ -108,7 +108,7 @@ services:
       retries: 5
 
   redis-node-4:
-    image: redis:latest
+    image: redis:8.10
     container_name: node4
     command: [ "redis-server", "/conf/redis.conf", "--port 6383" ]
     environment:
@@ -122,7 +122,7 @@ services:
         ipv4_address: ${SUBNET_PREFIX:-172.28}.0.104
 
   redis-node-5:
-    image: redis:latest
+    image: redis:8.10
     container_name: node5
     command: [ "redis-server", "/conf/redis.conf", "--port 6384" ]
     environment:
@@ -136,7 +136,7 @@ services:
         ipv4_address: ${SUBNET_PREFIX:-172.28}.0.105
 
   redis-node-6:
-    image: redis:latest
+    image: redis:8.10
     container_name: node6
     command: [ "redis-server", "/conf/redis.conf", "--port 6385" ]
     environment:
