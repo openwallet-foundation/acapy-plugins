@@ -88,15 +88,30 @@ jobs:
         id: integration-tests
         shell: bash
         run: |
+          # Integration stacks depend on external services (BCovrin and Hedera
+          # test networks, the webvh sandbox, GitHub release downloads) that
+          # have occasional transient failures. To keep one blip from hiding
+          # the results of every other plugin:
+          #   - each plugin's build and test run get MAX_ATTEMPTS tries, with
+          #     a fresh stack each time;
+          #   - a plugin that still fails is recorded, and the remaining
+          #     plugins are still tested;
+          #   - the step fails at the end if any plugin failed, with a summary.
+          MAX_ATTEMPTS=2
+          declare -a passed=()
+          declare -a failed=()
+          declare -a skipped=()
+
           for dir in ${{ steps.changed-plugins.outputs.changed-plugins }}; do
 
             if [[ "$dir" == "cheqd" ]]; then
               echo "⏭️  Skipping integration tests for $dir"
+              skipped+=("$dir")
               continue
             fi
 
             echo "🔧 Running integration tests for $dir"
-            cd "$dir/integration"
+            cd "$GITHUB_WORKSPACE/$dir/integration"
 
             # Source init-network.sh if it exists
             if [ -f ./init-network.sh ]; then
@@ -104,32 +119,21 @@ jobs:
               . ./init-network.sh
             fi
 
-            docker compose build
-
-            # webvh's integration tests depend on a shared external test server
-            # (sandbox.bcvh.vonx.io) that occasionally has transient
-            # connectivity blips. Retry the whole stack once, since a fresh
-            # `up` re-establishes all DID/connection state cleanly rather than
-            # trying to patch up individual failed tests.
-            MAX_ATTEMPTS=1
-            if [[ "$dir" == "webvh" ]]; then
-              MAX_ATTEMPTS=2
-            fi
             attempt=1
             TEST_EXIT=1
             while [[ $attempt -le $MAX_ATTEMPTS ]]; do
               echo "🧪 Attempt $attempt/$MAX_ATTEMPTS for $dir"
 
-              if [[ "$dir" == "cache_redis" ]]; then
-                # Start everything in the background
+              # Every command whose failure should be retried is guarded by
+              # `if`, so bash's `set -e` (used by GitHub Actions'
+              # `shell: bash`) doesn't abort the whole step.
+              if ! docker compose build; then
+                TEST_EXIT=1
+                echo "⚠️  Build failed for $dir"
+              elif [[ "$dir" == "cache_redis" ]]; then
+                # Start everything in the background, then run the tests
                 echo "🚀 Starting docker compose stack..."
-                docker compose up -d
-
-                echo "🧪 Running tests container..."
-                # `if` guards the command from bash's `set -e` (used by GitHub
-                # Actions' `shell: bash`), which would otherwise abort the
-                # whole step here instead of letting the loop retry.
-                if docker compose run --rm tests; then
+                if docker compose up -d && docker compose run --rm tests; then
                   TEST_EXIT=0
                 else
                   TEST_EXIT=$?
@@ -148,8 +152,8 @@ jobs:
               fi
 
               if [[ $attempt -lt $MAX_ATTEMPTS ]]; then
-                echo "⚠️  Attempt $attempt failed for $dir - retrying in case of a transient external server issue..."
-                docker compose down --remove-orphans
+                echo "⚠️  Attempt $attempt failed for $dir - retrying in case of a transient external service issue..."
+                docker compose down --remove-orphans || true
                 sleep 15
               fi
 
@@ -157,15 +161,36 @@ jobs:
             done
 
             if [[ $TEST_EXIT -ne 0 ]]; then
-              echo "❌ Tests failed for $dir after $MAX_ATTEMPTS attempts - dumping logs:"
+              echo "::error title=Integration tests failed::$dir failed after $MAX_ATTEMPTS attempts"
+              echo "::group::docker compose logs for $dir"
               docker compose logs || true
-              docker compose down --remove-orphans
-              docker system prune -af --volumes
-              exit $TEST_EXIT
+              echo "::endgroup::"
+              failed+=("$dir")
+            else
+              echo "✅ Tests passed for $dir"
+              passed+=("$dir")
             fi
 
-            echo "✅ Tests passed for $dir"
-            docker compose down --remove-orphans
-            docker system prune -af --volumes
-            cd ../..
+            docker compose down --remove-orphans || true
+            docker system prune -af --volumes || true
+            cd "$GITHUB_WORKSPACE"
           done
+
+          {
+            echo "## Integration test results"
+            echo ""
+            echo "| Plugin | Result |"
+            echo "|---|---|"
+            for d in "${passed[@]}"; do echo "| $d | ✅ passed |"; done
+            for d in "${failed[@]}"; do echo "| $d | ❌ failed |"; done
+            for d in "${skipped[@]}"; do echo "| $d | ⏭️ skipped |"; done
+            if [[ $(( ${#passed[@]} + ${#failed[@]} + ${#skipped[@]} )) -eq 0 ]]; then
+              echo "| (no changed plugins) | — |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ ${#failed[@]} -gt 0 ]]; then
+            echo "❌ Integration tests failed for: ${failed[*]}"
+            exit 1
+          fi
+          echo "✅ All integration tests passed"
