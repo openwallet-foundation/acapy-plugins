@@ -1,0 +1,87 @@
+#***************************************************************
+# integration level test agents                                *
+#***************************************************************
+
+services:
+  bouncyhsm:
+    build:
+      context: ./bouncyhsm/server
+      args:
+        BOUNCYHSM_VERSION: "2.3.0"
+    image: pkcs11_signer/bouncyhsm:2.3.0
+    command: ["/bin/sh", "/run-outage-test-hsm.sh"]
+    volumes:
+      - ./bouncyhsm/run-outage-test-hsm.sh:/run-outage-test-hsm.sh:ro
+      - hsm-control:/hsm-control
+
+  # Publishes the PKCS#11 client library on a shared volume and provisions the
+  # token. It idles once ready rather than exiting, because
+  # `up --exit-code-from tests` tears down the stack when any container exits.
+  hsm-init:
+    build:
+      context: ./bouncyhsm
+      dockerfile: Dockerfile.pkcs11lib
+      args:
+        BOUNCYHSM_VERSION: "2.3.0"
+    image: pkcs11_signer/bouncyhsm-pkcs11:2.3.0
+    environment:
+      BOUNCY_HSM_HTTP: http://bouncyhsm:8080
+      PKCS11_TOKEN_NAME: pkcs11-test
+      PKCS11_PIN: "1234"
+    volumes:
+      - pkcs11lib:/shared
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/hsm-ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+      start_period: 5s
+    depends_on:
+      - bouncyhsm
+
+  # Bob omits the plugin, so it covers the unknown-provider path.
+  bob:
+    image: plugin-image
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        - install_flags=--no-interaction --with integration --extras aca-py
+    command: start --arg-file integration-bob.yml --label bob -e http://bob:3000 --log-level info
+
+  alice:
+    image: plugin-image
+    command: start --arg-file integration.yml --label alice -e http://alice:3000 --log-level info
+    environment:
+      # Read by the BouncyHsm client library itself, not by the plugin.
+      BOUNCY_HSM_CFG_STRING: Server=bouncyhsm;Port=8765;
+      PKCS11_PROVIDER: bouncyhsm
+      PKCS11_LIBRARY_PATH: /opt/bouncyhsm/BouncyHsm.Pkcs11Lib.so
+      PKCS11_TOKEN_NAME: pkcs11-test
+      PKCS11_PIN: "1234"
+    volumes:
+      - pkcs11lib:/opt/bouncyhsm:ro
+    depends_on:
+      hsm-init:
+        condition: service_healthy
+
+  tests:
+      container_name: juggernaut
+      build:
+        context: .
+        dockerfile: Dockerfile.test.runner
+      environment:
+        - WAIT_BEFORE=3
+        - WAIT_HOSTS=bob:3001, alice:3001
+        - WAIT_TIMEOUT=120
+        - WAIT_SLEEP_INTERVAL=1
+        - WAIT_HOST_CONNECT_TIMEOUT=30
+      volumes:
+        - hsm-control:/hsm-control
+      depends_on:
+        - bob
+        - alice
+
+volumes:
+  pkcs11lib:
+  hsm-control:
