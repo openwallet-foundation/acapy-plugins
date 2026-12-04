@@ -4,6 +4,7 @@ from bitarray import util as bitutil
 from unittest.mock import MagicMock, Mock, patch
 
 from acapy_agent.admin.request_context import AdminRequestContext
+from acapy_agent.wallet.jwt import b64_to_dict
 
 from ..error import StatusListError
 from ..models import StatusListDef, StatusListShard, StatusListReg
@@ -177,7 +178,24 @@ async def test_assign_status_entries(context: AdminRequestContext, seed_db):
 
 
 @pytest.mark.asyncio
-async def test_get_status_list_token(context: AdminRequestContext, seed_db):
-    token = await status_handler.get_status_list_token(context, "1")
+@pytest.mark.parametrize("configured_days, expected_days", [(None, 365), (7, 7)])
+async def test_get_status_list_token(
+    context: AdminRequestContext,
+    seed_db,
+    status_list_def,
+    monkeypatch,
+    configured_days,
+    expected_days,
+):
+    if configured_days is None:
+        monkeypatch.delenv("STATUS_LIST_TOKEN_VALIDITY_DAYS", raising=False)
+    else:
+        monkeypatch.setenv("STATUS_LIST_TOKEN_VALIDITY_DAYS", str(configured_days))
 
-    assert token
+    token, _ = await status_handler.get_status_list_token(
+        context, status_list_def.list_number
+    )
+
+    _, payload, _ = token.split(".")
+    claims = b64_to_dict(payload)
+    assert claims["exp"] - claims["iat"] == expected_days * 24 * 3600
