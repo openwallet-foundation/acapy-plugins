@@ -13,10 +13,12 @@ secret at the Auth Server) must be at least 32 characters; the Auth Server rejec
 ```
 cp .env.example .env
 export NGROK_AUTHTOKEN=....
-docker compose up
+./demo.sh up
 ```
 
-**Important** The ngrok config only works with the paid version
+`demo.sh` wraps `docker compose`. `./demo.sh up` starts ngrok first, reads the public URL of the `issuer` tunnel, and exports it as `PUBLIC_URL`, which `docker-compose.yaml` passes to the issuer, the auth server and the demo app. It then runs `docker compose up`, and extra options are passed on (for example `./demo.sh up -d`). Images are not rebuilt unless you pass `--build`, which is needed after changes to the Dockerfiles or entrypoints. Stop everything with `./demo.sh down`; any other compose command (`logs`, `ps`) is passed through unchanged. With a fixed ngrok domain, set `domain:` in `ngrok.yml` and `PUBLIC_URL=https://your-domain` in `.env`, and `up` skips the lookup. Running `docker compose` directly fails with a message unless `PUBLIC_URL` is set.
+
+Wallets reach the issuer and the auth server through that one URL. The `proxy` service (`nginx.conf`) forwards the auth server's paths (`/tenants/...` and the `.well-known` documents for it) to the auth server and everything else to the issuer. Two separate ngrok hostnames cause intermittent `421 Misdirected Request` errors, because ngrok rejects a wallet that reuses one HTTP/2 connection for both. The URL changes on each run unless you use a fixed domain. The demo app UI is at http://localhost:3002.
 
 ### Demo Functionality
 
@@ -28,7 +30,7 @@ docker compose up
 
 ### Current Status of the Demo
 
-This demo works with the Bifold wallet and the Paradym wallet (exception of JWT type). Note, for mDOC support in Bifold core you need to import a trusted certificate created from the DID. Support for mDOC in Bifold is under active development.
+This demo is used with the Multipaz wallet. For mDOC, the demo creates a wallet key at startup, has a built-in TEST-ONLY IACA sign its document signer certificate (through `/x509/csr`), and registers the IACA as the `iaca` trust anchor. A wallet that verifies the mDOC must trust that IACA: copy `iaca_certificate_pem` from `frontend/index.js`, or regenerate the constants with `demo/generate_mdoc_certs.py` (the previous IACA is not retained, so wallets that trusted it need the new one).
 
 Verification in the oid4vc plugin is still supporting an earlier draft of OID4VP and won't likely work with any modern wallet.
 
@@ -53,4 +55,4 @@ token.
 
 To retrieve the credential a refresh token is required. In the future, dPOP will also be required.
 
-You will need a mechanism to trigger the refresh in your wallet. One mechanism is to monitor the status of the credential via the credential status list. Bifold supports this option if configured to do so.
+You will need a mechanism to trigger the refresh in your wallet. One mechanism is to monitor the status of the credential via the credential status list. Some wallets support this option if configured to do so.

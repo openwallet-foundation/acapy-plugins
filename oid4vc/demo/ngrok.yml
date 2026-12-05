@@ -1,12 +1,12 @@
 version: 3
 tunnels:
+  # Wallets reach the issuer AND the auth server through this one tunnel. The
+  # proxy service (nginx.conf) routes by path. Separate tunnels for the two cause
+  # intermittent "421 Misdirected Request" errors from ngrok when a wallet reuses
+  # one HTTP/2 connection for both hostnames.
   issuer:
     proto: http
-    addr: issuer:8082
-    # domain: your-custom-domain
-  authserver:
-    proto: http
-    addr: auth-server:9001
+    addr: proxy:8080
     # domain: your-custom-domain
   demo:
     proto: http

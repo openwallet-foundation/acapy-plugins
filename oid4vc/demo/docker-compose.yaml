@@ -13,20 +13,17 @@ services:
       - "3000:3000"
       - "3001:3001"
       - "8082:8082"
-    volumes:
-      - ../docker/entrypoint.sh:/entrypoint.sh:ro,z
     environment:
       RUST_LOG: warn
-      TUNNEL_ENDPOINT: http://ngrok:4040
+      # PUBLIC_URL is the ngrok URL that demo.sh finds and exports.
+      OID4VCI_ENDPOINT: ${PUBLIC_URL:?use ./demo.sh up}
       OID4VCI_HOST: 0.0.0.0
       OID4VCI_PORT: 8082
       OID4VCI_STATUS_HANDLER: status_list.v1_0.status_handler
       STATUS_LIST_SIZE: 131072
       STATUS_LIST_SHARD_SIZE: 131072
-      #STATUS_LIST_PUBLIC_URI: https://localhost:8082/tenant/{tenant_id}/status/{list_number} Set in entrypoint.sh
+      STATUS_LIST_PUBLIC_URI: ${PUBLIC_URL}/tenant/{tenant_id}/status/{list_number}
       #STATUS_LIST_FILE_PATH: /tmp/bitstring/{tenant_id}/{list_number}
-    entrypoint: >
-      /bin/sh -c '/entrypoint.sh aca-py "$$@"' --
     # Note: --no-transport should be added to start but currently blocks webhooks - fix in ACA-Py main.
     # A nice feature would be to have common sets to --block-plugin.
     command: >
@@ -120,6 +117,19 @@ services:
       - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
     command: ["start", "--all", "--config", "/etc/ngrok.yml"]
 
+  # Routes wallet traffic by path to the issuer or the auth server, so both share
+  # one ngrok tunnel and URL. Starts after both so nginx can resolve them.
+  proxy:
+    image: nginx:alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro,z
+    restart: on-failure:5
+    depends_on:
+      issuer:
+        condition: service_healthy
+      auth-server:
+        condition: service_healthy
+
   demo-app:
     build:
       context: ./frontend
@@ -134,7 +144,9 @@ services:
       API_BASE_URL: http://issuer:3001
       FORCE_COLOR: 3
       ADMIN_MANAGE_AUTH_TOKEN: $ADMIN_MANAGE_AUTH_TOKEN
-      AUTHSERVER_NGROK_URL: $AUTHSERVER_NGROK_URL
+      # Wallets reach the issuer and the auth server through the same URL (nginx.conf).
+      ISSUER_NGROK_URL: ${PUBLIC_URL}
+      AUTHSERVER_NGROK_URL: ${PUBLIC_URL}
       # Client secret the issuer uses at the auth server (pre-authorized codes, token
       # introspection). The auth server requires at least 32 characters.
       TENANT_SECRET: ${TENANT_SECRET:-demo-tenant-client-secret-0123456789abcdef}
@@ -175,7 +187,7 @@ services:
       TENANT_DB_PORT: 5432
       TENANT_PROXY_TRUSTED_HOSTS: "*"
       TENANT_INCLUDE_NONCE: "false"
-      #TENANT_ISSUER_BASE_URL: Set in entrypoint.sh
+      TENANT_ISSUER_BASE_URL: ${PUBLIC_URL}
     depends_on:
       db:
         condition: service_healthy
