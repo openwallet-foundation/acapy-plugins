@@ -1,6 +1,6 @@
 # isomdl-uniffi release used for mdoc support. Indicio publishes a Linux wheel
 # for amd64 only; arm64 builds the same release from source.
-ARG ISOMDL_VERSION=v0.1.0-indicio.1
+ARG ISOMDL_VERSION=v0.2.0-indicio.2
 
 FROM python:3.13-slim-bookworm AS base
 WORKDIR /usr/src/app
@@ -37,7 +37,8 @@ RUN mkdir -p isomdl-uniffi/python/isomdl_uniffi && \
         curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && \
         rm -rf isomdl-uniffi && \
         git clone --depth 1 --branch "$ISOMDL_VERSION" https://github.com/Indicio-tech/isomdl-uniffi.git && \
-        cd isomdl-uniffi/python && PATH="/root/.cargo/bin:$PATH" python build.py; \
+        cd isomdl-uniffi/python && \
+        PATH="/root/.cargo/bin:$PATH" CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=cc python build.py; \
     fi
 
 USER $user
