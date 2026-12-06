@@ -27,8 +27,9 @@ from ... import status_handler
         ("definition_msg_id", "jwt"),
     ],
 )
+@pytest.mark.parametrize("use_ext", [False, True], ids=["no-ext", "ext"])
 async def test_publication_writes_definition_format(
-    context, seed_db, plugin_config, tmp_path, definition_id, token_format
+    context, seed_db, plugin_config, tmp_path, definition_id, token_format, use_ext
 ):
     request_values = {"context": context}
     request = MagicMock(
@@ -37,7 +38,8 @@ async def test_publication_writes_definition_format(
         headers={},
         __getitem__=lambda request, key: request_values[key],
     )
-    config = replace(plugin_config, file_path=str(tmp_path / "{list_number}"))
+    template = "{list_number}{ext}" if use_ext else "{list_number}"
+    config = replace(plugin_config, file_path=str(tmp_path / template))
     retrieve = StatusListDef.retrieve_by_id
     published_definition = {}
 
@@ -59,17 +61,18 @@ async def test_publication_writes_definition_format(
     payloads = json.loads(response.body)["status_lists"]
     list_numbers = published_definition["value"].list_numbers
     assert len(payloads) == len(list_numbers)
+    ext = f".{token_format}" if use_ext else ""
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        f"{list_number}{ext}" for list_number in list_numbers
+    )
     for list_number, payload in zip(list_numbers, payloads):
-        jwt_path = tmp_path / list_number
-        cwt_path = tmp_path / f"{list_number}.cwt"
+        path = tmp_path / f"{list_number}{ext}"
         if token_format == "cwt":
-            assert not jwt_path.exists()
-            token = cbor2.loads(cwt_path.read_bytes())
+            token = cbor2.loads(path.read_bytes())
             assert token.tag == 18
             assert cbor2.loads(token.value[2]) == to_cwt_claims(payload)
         else:
-            assert not cwt_path.exists()
-            assert jwt_path.read_text().count(".") == 2
+            assert path.read_text().count(".") == 2
 
 
 @pytest.mark.asyncio
