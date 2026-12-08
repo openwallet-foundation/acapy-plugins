@@ -762,19 +762,19 @@ markers = {main = "extra == \"aca-py\" and sys_platform == \"win32\"", dev = "sy
 
 [[package]]
 name = "configargparse"
-version = "1.7.7"
+version = "1.10.2"
 description = "A drop-in replacement for argparse that allows options to also be set via config files and/or environment variables."
 optional = true
 python-versions = ">=3.6"
 groups = ["main"]
 markers = "extra == \"aca-py\""
 files = [
-    {file = "configargparse-1.7.7-py3-none-any.whl", hash = "sha256:61107bb1de0b53c4eb7a475a12de6783b0dc6c51bc9859f5accbe97d66f8a4b7"},
-    {file = "configargparse-1.7.7.tar.gz", hash = "sha256:607bea276a219912158afa1e5a716c3f8f88d542f9997dfd43bbd0b492a9f5a6"},
+    {file = "configargparse-1.10.2-py3-none-any.whl", hash = "sha256:926e28ca8262f066dfeb6585e227a78f01bd3d7f3fb63fad1c8045c5da1401ac"},
+    {file = "configargparse-1.10.2.tar.gz", hash = "sha256:2deb0b3d6d46ff6e3218fcd350127507c5e3c11e21c8072a9fb24531dfc9bd4a"},
 ]
 
 [package.extras]
-test = ["PyYAML", "black", "mock", "pytest", "pytest-cov", "pytest-subtests", "toml"]
+test = ["PyYAML", "black", "pytest", "pytest-cov", "pytest-subtests", "toml"]
 toml = ["toml"]
 yaml = ["PyYAML"]
 
