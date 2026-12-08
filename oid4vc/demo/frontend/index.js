@@ -78,7 +78,7 @@ const ADMIN_MANAGE_AUTH_TOKEN = process.env.ADMIN_MANAGE_AUTH_TOKEN;
 const TENANT_SECRET = process.env.TENANT_SECRET;
 
 // Authorization server used by the issuer tenant: "reference" (default, the
-// oid4vc/auth_server, ../demo), "keycloak" (../demo-keycloak) or "builtin".
+// oid4vc/auth_servers/reference, ../demo), "keycloak" (../demo-keycloak) or "builtin".
 const AUTH_SERVER = (process.env.AUTH_SERVER || "reference").toLowerCase();
 const ISSUER_NGROK_URL = process.env.ISSUER_NGROK_URL;
 const KEYCLOAK_URL = process.env.KEYCLOAK_URL || "http://keycloak:8080";

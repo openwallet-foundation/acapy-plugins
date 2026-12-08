@@ -1,4 +1,4 @@
-"""Reference authorization server (``oid4vc/auth_server``)."""
+"""Reference authorization server (``oid4vc/auth_servers/reference``)."""
 
 import logging
 

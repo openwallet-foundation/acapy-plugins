@@ -287,7 +287,7 @@ entry's `type` selects it:
 | `type` | Authorization server | Pre-authorized code | Token validation at `/credential` |
 |---|---|---|---|
 | `builtin` (default) | The plugin's own `/token` | Minted by the plugin | Local JWT (issuer's `did:jwk`) |
-| `reference` | `oid4vc/auth_server` | Minted by the AS (`/grants/pre-authorized-code`) | Introspection |
+| `reference` | The reference server in [`auth_servers/reference/`](auth_servers/reference/README.md) | Minted by the AS (`/grants/pre-authorized-code`) | Introspection |
 | `keycloak` | Keycloak + the extension in [`auth_servers/keycloak/`](auth_servers/keycloak/README.md) (requires `--plugin oid4vc_keycloak`) | Minted by the plugin, redeemed by Keycloak on the admin API (`/oid4vci/pre-auth/redeem`) | Local, against the realm JWKS |
 
 Selection, highest priority first:

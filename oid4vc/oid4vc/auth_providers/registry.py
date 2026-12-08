@@ -8,7 +8,7 @@ Selection, highest priority first:
 
 The entry's ``type`` key names the provider. Entries without ``type`` predate
 pluggable providers and refer to the reference authorization server
-(``oid4vc/auth_server``).
+(``oid4vc/auth_servers/reference``).
 """
 
 from typing import Any, Mapping, Tuple
