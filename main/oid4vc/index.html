@@ -2133,13 +2133,13 @@ entry's <code>type</code> selects it:</p>
 </tr>
 <tr>
 <td><code>reference</code></td>
-<td><code>oid4vc/auth_server</code></td>
+<td>The reference server in <a href="auth_servers/reference/README.md"><code>auth_servers/reference/</code></a></td>
 <td>Minted by the AS (<code>/grants/pre-authorized-code</code>)</td>
 <td>Introspection</td>
 </tr>
 <tr>
 <td><code>keycloak</code></td>
-<td>Keycloak + the extension in <a href="keycloak/README.md"><code>keycloak/</code></a> (requires <code>--plugin oid4vc_keycloak</code>)</td>
+<td>Keycloak + the extension in <a href="auth_servers/keycloak/README.md"><code>auth_servers/keycloak/</code></a> (requires <code>--plugin oid4vc_keycloak</code>)</td>
 <td>Minted by the plugin, redeemed by Keycloak on the admin API (<code>/oid4vci/pre-auth/redeem</code>)</td>
 <td>Local, against the realm JWKS</td>
 </tr>
@@ -2185,7 +2185,7 @@ entry's <code>type</code> selects it:</p>
 <p>Supported <code>auth_type</code> values: <code>client_secret_basic</code>, <code>client_secret_jwt</code>,
 <code>private_key_jwt</code>. Optional <code>introspection_endpoint</code> overrides
 <code>{private_url}/introspect</code>.</p>
-<p>Keycloak (see <a href="keycloak/README.md"><code>keycloak/README.md</code></a>):</p>
+<p>Keycloak (see <a href="auth_servers/keycloak/README.md"><code>auth_servers/keycloak/README.md</code></a>):</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"authorization_servers"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">    </span><span class="p">{</span>
@@ -2319,7 +2319,7 @@ entry's <code>type</code> selects it:</p>
 <h3 id="unit-tests">Unit Tests<a class="headerlink" href="#unit-tests" title="Permanent link">&para;</a></h3>
 <p>To run unit tests:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Run all tests except mso_mdoc (which requires isomdl-uniffi)</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>poetry<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>jwt_vc_json/tests/<span class="w"> </span>oid4vc/tests/<span class="w"> </span>sd_jwt_vc/tests/<span class="w"> </span>keycloak/oid4vc_keycloak/tests/
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>poetry<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>jwt_vc_json/tests/<span class="w"> </span>oid4vc/tests/<span class="w"> </span>sd_jwt_vc/tests/<span class="w"> </span>oid4vc_keycloak/tests/
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
 <a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># Or run all tests including mso_mdoc (requires isomdl-uniffi installed)</span>
 <a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>poetry<span class="w"> </span>run<span class="w"> </span>pytest
