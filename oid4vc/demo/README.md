@@ -1,6 +1,6 @@
 ## OID4VC ACA-Py Plugin Demo
 
-This demo uses the reference authorization server ([`../auth_server`](../auth_server)).
+This demo uses the reference authorization server ([`../auth_servers/reference`](../auth_servers/reference/README.md)).
 For the same demo with Keycloak as the authorization server, see
 [`../demo-keycloak`](../demo-keycloak/README.md).
 

@@ -1,7 +1,7 @@
 """OAuth client authentication for back-channel calls from an authorization server.
 
 Mirrors how the reference authorization server authenticates the plugin
-(``auth_server/core/security/client_auth.py``), in the other direction: the
+(``auth_servers/reference/core/security/client_auth.py``), in the other direction: the
 calling backend is an OAuth client of the plugin and proves it with one of
 
 - ``private_key_jwt`` (RFC 7523 §2.2): a JWT assertion signed with the

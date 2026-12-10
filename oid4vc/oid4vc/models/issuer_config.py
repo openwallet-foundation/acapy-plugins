@@ -129,8 +129,8 @@ class IssuerConfigurationSchema(BaseRecordSchema):
                 "Authorization server used for this tenant's pre-authorized code "
                 "flow (the first entry is used). 'type' selects the provider: "
                 "'builtin' (the plugin's own /token, the default when none is "
-                "configured), 'reference' (oid4vc/auth_server; the default for "
-                "entries without 'type'), or 'keycloak' (requires the "
+                "configured), 'reference' (oid4vc/auth_servers/reference; the "
+                "default for entries without 'type'), or 'keycloak' (requires the "
                 "oid4vc_keycloak plugin)."
             ),
             "example": [

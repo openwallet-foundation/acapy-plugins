@@ -144,12 +144,12 @@ services:
   #setup Auth Server. 
   #ADMIN_MANAGE_AUTH_TOKEN is sourced from the .env as it is shared with demo-app.
   #Other environment variables are set explicitly here to show a working configuration.
-  #Admin full list: https://github.com/openwallet-foundation/acapy-plugins/blob/main/oid4vc/auth_server/admin/config.py
-  #Tenant full list:https://github.com/openwallet-foundation/acapy-plugins/blob/main/oid4vc/auth_server/tenant/config.py
+  #Admin full list: https://github.com/openwallet-foundation/acapy-plugins/blob/main/oid4vc/auth_servers/reference/admin/config.py
+  #Tenant full list:https://github.com/openwallet-foundation/acapy-plugins/blob/main/oid4vc/auth_servers/reference/tenant/config.py
   auth-server:
     build:
       dockerfile: docker/Dockerfile
-      context: ../auth_server
+      context: ../auth_servers/reference
     ports:
       - "9000:9000"
       - "9001:9001"
