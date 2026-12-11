@@ -58,32 +58,6 @@ def split_pem_chain(pem_chain: str) -> List[str]:
     return matches
 
 
-def extract_signing_cert(pem_chain: str) -> str:
-    """Return the first certificate from a PEM chain.
-
-    For the issuer, the signing certificate (the one whose private key is
-    used to sign the MSO) is expected to be the **first** cert in the chain.
-    This helper extracts exactly that cert so that only one PEM block is
-    forwarded to ``Mdoc.create_and_sign()``.
-
-    Args:
-        pem_chain: One or more concatenated PEM certificate blocks.
-
-    Returns:
-        PEM string containing only the first certificate in the chain.
-
-    Raises:
-        ValueError: If no certificate block is found in *pem_chain*.
-    """
-    certs = split_pem_chain(pem_chain)
-    if not certs:
-        raise ValueError(
-            "No certificate found in provided PEM string. "
-            "Expected at least one '-----BEGIN CERTIFICATE-----' block."
-        )
-    return certs[0]
-
-
 def flatten_trust_anchors(trust_anchors: List[str]) -> List[str]:
     """Flatten a list of PEM trust-anchor strings into individual cert PEMs.
 
