@@ -15,9 +15,11 @@ acapy-agent = { version = "~1.8.0", optional = true }
 bitarray = "^3.0.0"
 filelock = ">=3.25.2,<5.0.0"
 cbor2 = "^5.4.2"
+x509-certs = { git = "https://github.com/openwallet-foundation/acapy-plugins.git", branch = "main", subdirectory = "x509_certs", optional = true }
 
 [tool.poetry.extras]
 aca-py = ["acapy-agent"]
+certificate-signing = ["x509-certs"]
 
 [tool.poetry.group.dev.dependencies]
 ruff = ">=0.17.6,<0.18.0"

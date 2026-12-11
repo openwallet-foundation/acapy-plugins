@@ -6,9 +6,14 @@ from typing import Any, Dict
 from acapy_agent.admin.decorators.auth import tenant_authentication
 from acapy_agent.admin.request_context import AdminRequestContext
 from acapy_agent.core.error import BaseError
+from acapy_agent.core.profile import ProfileSession
 from acapy_agent.messaging.models.base import BaseModelError
 from acapy_agent.messaging.models.openapi import OpenAPISchema
 from acapy_agent.storage.error import StorageError, StorageNotFoundError
+from acapy_agent.wallet.base import BaseWallet
+from acapy_agent.wallet.error import WalletNotFoundError
+from acapy_agent.wallet.key_type import ED25519, P256
+from acapy_agent.wallet.keys.manager import MultikeyManagerError, multikey_to_verkey
 from aiohttp import web
 from aiohttp_apispec import (
     docs,
@@ -22,13 +27,103 @@ from marshmallow.validate import OneOf
 
 from ..config import Config
 from ..error import StatusListError
-from ..models import StatusListDef, StatusListDefSchema, StatusListShard, StatusListCred
+from ..models import (
+    CERTIFICATE_PURPOSES,
+    ISSUER_ID_VALIDATOR,
+    MDOC_REVOCATION_LIST_SIGNER,
+    StatusListCred,
+    StatusListDef,
+    StatusListDefSchema,
+    StatusListShard,
+)
 from .. import status_handler
 
 LOGGER = logging.getLogger(__name__)
 
 
-class CreateStatusListDefRequest(OpenAPISchema):
+class SigningKeyRequestSchema(OpenAPISchema):
+    """Signing key fields shared by create and update requests."""
+
+    signing_multikey = fields.Str(
+        required=False,
+        allow_none=True,
+        metadata={
+            "description": (
+                "Multikey of the wallet key that signs the status list. "
+                "Takes priority over issuer_did and verification_method."
+            ),
+            "example": "zDnaeZv4cPZ9zVfMvxWdjnXc1hFXY9LYM894FyZpVsGHnx3oG",
+        },
+    )
+    issuer_id = fields.Str(
+        required=False,
+        allow_none=True,
+        validate=ISSUER_ID_VALIDATOR,
+        metadata={
+            "description": "Issuer identifier for signing_multikey; required for w3c",
+            "example": "https://issuer.example.com",
+        },
+    )
+
+
+async def _check_signing_config(session: ProfileSession, definition: StatusListDef):
+    """Validate the definition's token format and wallet signing configuration."""
+    if definition.token_format == "cwt" and definition.list_type != "ietf":
+        raise web.HTTPBadRequest(reason="token_format 'cwt' requires list_type 'ietf'.")
+    purpose = definition.certificate_purpose
+    if purpose is not None and purpose not in CERTIFICATE_PURPOSES:
+        purposes = ", ".join(CERTIFICATE_PURPOSES)
+        raise web.HTTPBadRequest(reason=f"certificate_purpose must be one of {purposes}.")
+
+    multikey = definition.signing_multikey
+    if not multikey:
+        if purpose is not None:
+            raise web.HTTPBadRequest(reason=f"{purpose} requires signing_multikey.")
+        return
+    if purpose is None:
+        raise web.HTTPBadRequest(
+            reason="certificate_purpose is required with signing_multikey."
+        )
+    is_mdoc = purpose == MDOC_REVOCATION_LIST_SIGNER
+    if is_mdoc:
+        if definition.token_format != "cwt":
+            raise web.HTTPBadRequest(
+                reason=f"{MDOC_REVOCATION_LIST_SIGNER} requires an IETF CWT list."
+            )
+        if definition.status_size != 1:
+            raise web.HTTPBadRequest(
+                reason=f"{MDOC_REVOCATION_LIST_SIGNER} requires status_size 1."
+            )
+        if definition.status_purpose != "revocation":
+            raise web.HTTPBadRequest(
+                reason=f"{purpose} requires status_purpose revocation."
+            )
+    try:
+        verkey = multikey_to_verkey(multikey)
+    except (MultikeyManagerError, ValueError) as err:
+        raise web.HTTPBadRequest(reason=f"Invalid signing_multikey: {err}") from err
+    try:
+        key_info = await session.inject(BaseWallet).get_signing_key(verkey)
+    except WalletNotFoundError:
+        raise web.HTTPBadRequest(reason="signing_multikey is not in the wallet") from None
+    if is_mdoc and key_info.key_type != P256:
+        raise web.HTTPBadRequest(
+            reason=f"{MDOC_REVOCATION_LIST_SIGNER} requires a P-256 signing_multikey."
+        )
+    if key_info.key_type not in (ED25519, P256):
+        raise web.HTTPBadRequest(
+            reason=(
+                "signing_multikey must be ed25519 or p256, "
+                f"not {key_info.key_type.key_type}"
+            )
+        )
+    if definition.list_type == "w3c" and not definition.issuer_id:
+        raise web.HTTPBadRequest(
+            reason="issuer_id is required with signing_multikey for w3c"
+        )
+
+
+class CreateStatusListDefRequest(SigningKeyRequestSchema):
     """Request schema for creating status list definition."""
 
     supported_cred_id = fields.Str(
@@ -90,6 +185,17 @@ class CreateStatusListDefRequest(OpenAPISchema):
                 "IETF lists. Fixed at creation."
             ),
             "example": "jwt",
+        },
+    )
+    certificate_purpose = fields.Str(
+        required=False,
+        validate=OneOf(CERTIFICATE_PURPOSES),
+        metadata={
+            "description": (
+                "Certificate purpose. Set together with signing_multikey at creation; "
+                "cannot be changed later."
+            ),
+            "example": MDOC_REVOCATION_LIST_SIGNER,
         },
     )
     issuer_did = fields.Str(
@@ -158,12 +264,12 @@ async def create_status_list_def(request: web.BaseRequest):
     list_type = body.get("list_type", None)
     issuer_did = body.get("issuer_did", None)
     verification_method = body.get("verification_method", None)
+    signing_multikey = body.get("signing_multikey") or None
+    issuer_id = body.get("issuer_id") or None
 
     token_format = body.get("token_format") or "jwt"
     if token_format not in ("jwt", "cwt"):
         raise web.HTTPBadRequest(reason="token_format must be 'jwt' or 'cwt'.")
-    if token_format == "cwt" and list_type != "ietf":
-        raise web.HTTPBadRequest(reason="token_format 'cwt' requires list_type 'ietf'.")
 
     try:
         context: AdminRequestContext = request["context"]
@@ -189,7 +295,11 @@ async def create_status_list_def(request: web.BaseRequest):
                 token_format=token_format,
                 issuer_did=issuer_did,
                 verification_method=verification_method,
+                signing_multikey=signing_multikey,
+                issuer_id=issuer_id,
+                certificate_purpose=body.get("certificate_purpose"),
             )
+            await _check_signing_config(txn, definition)
             # Create current status list
             list_number = await status_handler.assign_status_list_number(txn, wallet_id)
             definition.next_list_number = definition.list_number = list_number
@@ -325,11 +435,12 @@ class DeleteStatusListDefRequest(OpenAPISchema):
     )
 
 
-class UpdateStatusListDefRequest(OpenAPISchema):
-    """Request schema for updating status list definition."""
+class UpdateStatusListDefRequest(SigningKeyRequestSchema):
+    """Update supplied fields and validate the resulting definition."""
 
     list_type = fields.Str(
         required=False,
+        allow_none=True,
         metadata={
             "description": "Status list type: 'w3c', 'ietf' or none",
             "example": "ietf",
@@ -337,6 +448,7 @@ class UpdateStatusListDefRequest(OpenAPISchema):
     )
     issuer_did = fields.Str(
         required=False,
+        allow_none=True,
         metadata={
             "description": "Issuer DID for the status list",
             "example": "did:web:example.com",
@@ -344,6 +456,7 @@ class UpdateStatusListDefRequest(OpenAPISchema):
     )
     verification_method = fields.Str(
         required=False,
+        allow_none=True,
         metadata={
             "description": "Issuer DID for the status list",
             "example": (
@@ -351,6 +464,15 @@ class UpdateStatusListDefRequest(OpenAPISchema):
             ),
         },
     )
+
+
+UPDATABLE_FIELDS = (
+    "list_type",
+    "issuer_did",
+    "verification_method",
+    "signing_multikey",
+    "issuer_id",
+)
 
 
 @docs(
@@ -366,6 +488,8 @@ async def update_status_list_def(request: web.BaseRequest):
 
     definition_id = request.match_info["def_id"]
     body: Dict[str, Any] = await request.json()
+    if "certificate_purpose" in body:
+        raise web.HTTPBadRequest(reason="certificate_purpose is fixed at creation.")
 
     try:
         context: AdminRequestContext = request["context"]
@@ -373,14 +497,10 @@ async def update_status_list_def(request: web.BaseRequest):
             definition = await StatusListDef.retrieve_by_id(
                 txn, definition_id, for_update=True
             )
-            list_type = body.get("list_type", None)
-            if definition.token_format == "cwt" and list_type != "ietf":
-                raise web.HTTPBadRequest(
-                    reason="token_format 'cwt' requires list_type 'ietf'."
-                )
-            definition.list_type = list_type
-            definition.issuer_did = body.get("issuer_did", None)
-            definition.verification_method = body.get("verification_method", None)
+            for field in UPDATABLE_FIELDS:
+                if field in body:
+                    setattr(definition, field, body[field] or None)
+            await _check_signing_config(txn, definition)
 
             # Save updated status list definition
             await definition.save(txn, reason="Update status list definition.")
