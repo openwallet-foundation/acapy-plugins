@@ -1379,7 +1379,7 @@ async function initializeAuthServer() {
       `${AUTHSERVER}/admin/tenants`,
       {
         uid: WALLET_ID,
-        name: "tenant1",
+        name: `demo-${WALLET_ID}`,
         active: true,
         notes: "demo tenant"
       },

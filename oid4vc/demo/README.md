@@ -20,6 +20,8 @@ export NGROK_AUTHTOKEN=....
 
 Wallets reach the issuer and the auth server through that one URL. The `proxy` service (`nginx.conf`) forwards the auth server's paths (`/tenants/...` and the `.well-known` documents for it) to the auth server and everything else to the issuer. Two separate ngrok hostnames cause intermittent `421 Misdirected Request` errors, because ngrok rejects a wallet that reuses one HTTP/2 connection for both. The URL changes on each run unless you use a fixed domain. The demo app UI is at http://localhost:3002.
 
+On startup, the demo app creates a new issuer wallet. With the reference auth server, it names the matching tenant `demo-<wallet-id>` so a restart can provision a new tenant without clearing the database.
+
 ### Demo Functionality
 
 * Issue credentials via OpendID4VCI 1.0 - JWT, SD-JWT and mDOC
