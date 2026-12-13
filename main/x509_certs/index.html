@@ -1570,11 +1570,24 @@ creation support P-256 keys only.</p>
 <td><code>iaca</code></td>
 </tr>
 <tr>
+<td><code>mdoc_revocation_list_signer</code></td>
+<td><code>iaca</code></td>
+</tr>
+<tr>
 <td><code>sd_jwt_vc_issuer</code></td>
 <td><code>sd_jwt_vc_ca</code></td>
 </tr>
 </tbody>
 </table>
+<p><code>mdoc_revocation_list_signer</code> is for the key that signs an mdoc's status list
+token. Per ISO/IEC TS 23220-4:2026, A.1.2.4.2.2, the top certificate of that
+token's <code>x5chain</code> is signed by the certificate that signed the document signer
+certificate, so it is verified against the same IACA. The MSO may instead name
+another trust point in its status <code>Certificate</code> element; import that
+certificate as an <code>iaca</code> anchor to verify against it, which also trusts it for
+document signers. B.2.5 lists no key
+purpose for this signer, and the plugin does not check extended key usage for
+any purpose.</p>
 <p><code>POST /x509/verify</code> takes either <code>chain</code> (PEM) or <code>x5c</code> (standard base64 DER),
 a certificate <code>purpose</code>, and an optional <code>at</code> timestamp. It checks signatures,
 validity and issuer CA flags against anchors with the matching purpose.
@@ -1597,8 +1610,11 @@ returned <code>multikey</code> in a CSR request:</p>
 <h2 id="python-api">Python API<a class="headerlink" href="#python-api" title="Permanent link">&para;</a></h2>
 <p>Consumers can import certificate selection, chain formatting, records and
 <code>X509Error</code> from <code>x509_certs</code>. <code>select_certificate</code> selects a certificate
-for a multikey and purpose whose validity covers the requested expiry,
-preferring the earliest expiry and then the earliest start date.</p>
+for a multikey and purpose whose stored chain is valid from now through the
+requested expiry. That includes a stored root that x5c omits, because verifiers
+commonly reject a chain whose root has expired. Among qualifying certificates,
+the one whose chain expires first wins, then the one whose chain became valid
+first.</p>
 <h2 id="development">Development<a class="headerlink" href="#development" title="Permanent link">&para;</a></h2>
 <p>From this directory:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>poetry<span class="w"> </span>install<span class="w"> </span>--with<span class="w"> </span>integration<span class="w"> </span>--all-extras
