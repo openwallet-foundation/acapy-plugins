@@ -25,7 +25,7 @@ from x509_certs.models import X509CertificateRecord
 from x509_certs.signing import build_csr, build_self_signed
 from x509_certs.verify import verify_chain
 
-from .conftest import NOW, Pki, wallet_public_key
+from .conftest import NOW, Pki, make_cert, wallet_public_key
 
 
 def test_load_pem_chain_rejects_garbage():
@@ -103,6 +103,72 @@ async def test_select_certificate(profile, pki: Pki, multikey):
             await select_certificate(
                 session, multikey, "sd_jwt_vc_issuer", NOW + timedelta(days=60)
             )
+
+
+def make_chain(key, leaf=(-1, 100), intermediate=(-1, 100), root=(-1, 100)):
+    """Leaf-first chain; each validity is (from, until) in days from NOW."""
+
+    def validity(days):
+        return {
+            "not_before": NOW + timedelta(days=days[0]),
+            "not_after": NOW + timedelta(days=days[1]),
+        }
+
+    root_key = ec.generate_private_key(ec.SECP256R1())
+    int_key = ec.generate_private_key(ec.SECP256R1())
+    root_cert = make_cert(
+        "Root", root_key.public_key(), root_key, ca=True, **validity(root)
+    )
+    int_cert = make_cert(
+        "Intermediate",
+        int_key.public_key(),
+        root_key,
+        issuer=root_cert,
+        ca=True,
+        **validity(intermediate),
+    )
+    leaf_cert = make_cert("Leaf", key, int_key, issuer=int_cert, **validity(leaf))
+    return [leaf_cert, int_cert, root_cert]
+
+
+async def select_from(profile, multikey, chains):
+    """Store each chain, then select a certificate valid for the next 30 days."""
+    async with profile.session() as session:
+        for certs in chains:
+            await X509CertificateRecord(
+                multikey=multikey, purpose="test", x5c=to_x5c(certs), **describe(certs[0])
+            ).save(session)
+        return await select_certificate(
+            session, multikey, "test", NOW + timedelta(days=30)
+        )
+
+
+@pytest.mark.asyncio
+async def test_select_certificate_checks_whole_chain(profile, multikey):
+    key = wallet_public_key(multikey)
+    with pytest.raises(X509Error, match="No test certificate"):
+        await select_from(
+            profile,
+            multikey,
+            [
+                make_chain(key, intermediate=(-1, 20)),
+                make_chain(key, intermediate=(1, 100)),
+                make_chain(key, root=(-1, 1)),
+            ],
+        )
+
+
+@pytest.mark.asyncio
+async def test_select_certificate_orders_by_chain_validity(profile, multikey):
+    key = wallet_public_key(multikey)
+    expected = make_chain(key, intermediate=(-1, 50))
+    # Ordering by leaf dates would pick one of these instead
+    others = [
+        make_chain(key, leaf=(-1, 60)),
+        make_chain(key, leaf=(-10, 100), intermediate=(0, 50)),
+    ]
+    chosen = await select_from(profile, multikey, [*others, expected])
+    assert chosen.x5c == to_x5c(expected)
 
 
 def test_verify_chain_to_root(pki: Pki, multikey):

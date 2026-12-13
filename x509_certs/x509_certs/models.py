@@ -5,10 +5,14 @@ from typing import List, Optional
 from acapy_agent.messaging.models.base_record import BaseRecord, BaseRecordSchema
 from marshmallow import fields, validate
 
-CERTIFICATE_PURPOSES = ("mdoc_ds", "sd_jwt_vc_issuer")
+CERTIFICATE_PURPOSES = ("mdoc_ds", "mdoc_revocation_list_signer", "sd_jwt_vc_issuer")
 ANCHOR_PURPOSES = ("iaca", "sd_jwt_vc_ca")
 # Certificate purpose -> the anchor purpose that may verify it.
-ANCHOR_PURPOSE_FOR = {"mdoc_ds": "iaca", "sd_jwt_vc_issuer": "sd_jwt_vc_ca"}
+ANCHOR_PURPOSE_FOR = {
+    "mdoc_ds": "iaca",
+    "mdoc_revocation_list_signer": "iaca",
+    "sd_jwt_vc_issuer": "sd_jwt_vc_ca",
+}
 
 
 class X509CertificateRecord(BaseRecord):

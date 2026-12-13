@@ -281,3 +281,46 @@ async def test_verify_uses_only_matching_anchor_purpose(context, pki: Pki, multi
 
     with pytest.raises(web.HTTPBadRequest, match="exactly one"):
         await call(routes.verify, context, body={"purpose": "sd_jwt_vc_issuer"})
+
+
+@pytest.mark.asyncio
+async def test_revocation_list_signer_is_verified_against_iaca(
+    context, pki: Pki, multikey
+):
+    leaf = pki.leaf(wallet_public_key(multikey))
+    created = await call(
+        routes.import_certificate,
+        context,
+        body={
+            "chain": chain_pem(leaf, pki.intermediate, pki.root),
+            "purpose": "mdoc_revocation_list_signer",
+        },
+    )
+    assert created["purpose"] == "mdoc_revocation_list_signer"
+    listed = await call(
+        routes.list_certificates,
+        context,
+        query={"purpose": "mdoc_revocation_list_signer"},
+    )
+    assert [r["cert_id"] for r in listed["results"]] == [created["cert_id"]]
+
+    x5c = to_x5c([leaf, pki.intermediate])
+    body = {"x5c": x5c, "purpose": "mdoc_revocation_list_signer"}
+    assert (await call(routes.verify, context, body=body))["verified"] is False
+
+    await call(
+        routes.import_trust_anchor,
+        context,
+        body={"certificate_pem": to_pem(pki.root), "purpose": "sd_jwt_vc_ca"},
+    )
+    assert (await call(routes.verify, context, body=body))["verified"] is False
+
+    iaca = await call(
+        routes.import_trust_anchor,
+        context,
+        body={"certificate_pem": to_pem(pki.root), "purpose": "iaca"},
+    )
+    assert await call(routes.verify, context, body=body) == {
+        "verified": True,
+        "anchor_id": iaca["anchor_id"],
+    }

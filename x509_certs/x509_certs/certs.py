@@ -133,28 +133,25 @@ async def select_certificate(
 ) -> X509CertificateRecord:
     """Pick the certificate valid from now through the credential's expiry.
 
-    Among qualifying certificates, the earliest notAfter wins, then the
-    earliest notBefore.
+    A record qualifies when every certificate in its stored chain is valid for
+    that whole period. That includes a stored root that x5c omits, because
+    verifiers commonly reject a chain whose root has expired. The record whose
+    chain expires first wins, then the one whose chain became valid first.
     """
     now = now or datetime.now(timezone.utc)
     records = await X509CertificateRecord.query(
         session, {"multikey": multikey, "purpose": purpose}
     )
-    valid = [
-        r
-        for r in records
-        if datetime.fromisoformat(r.not_before) <= now
-        and datetime.fromisoformat(r.not_after) >= expires_at
-    ]
+    valid = []
+    for record in records:
+        certs = load_x5c(record.x5c)
+        start = max(c.not_valid_before_utc for c in certs)
+        end = min(c.not_valid_after_utc for c in certs)
+        if start <= now and end >= expires_at:
+            valid.append((end, start, record))
     if not valid:
         raise X509Error(
             f"No {purpose} certificate for {multikey} is valid from now "
             f"until {expires_at.isoformat()}"
         )
-    return min(
-        valid,
-        key=lambda r: (
-            datetime.fromisoformat(r.not_after),
-            datetime.fromisoformat(r.not_before),
-        ),
-    )
+    return min(valid, key=lambda v: v[:2])[2]

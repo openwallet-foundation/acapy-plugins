@@ -67,7 +67,18 @@ creation support P-256 keys only.
 | Certificate purpose | Matching trust-anchor purpose |
 |---|---|
 | `mdoc_ds` | `iaca` |
+| `mdoc_revocation_list_signer` | `iaca` |
 | `sd_jwt_vc_issuer` | `sd_jwt_vc_ca` |
+
+`mdoc_revocation_list_signer` is for the key that signs an mdoc's status list
+token. Per ISO/IEC TS 23220-4:2026, A.1.2.4.2.2, the top certificate of that
+token's `x5chain` is signed by the certificate that signed the document signer
+certificate, so it is verified against the same IACA. The MSO may instead name
+another trust point in its status `Certificate` element; import that
+certificate as an `iaca` anchor to verify against it, which also trusts it for
+document signers. B.2.5 lists no key
+purpose for this signer, and the plugin does not check extended key usage for
+any purpose.
 
 `POST /x509/verify` takes either `chain` (PEM) or `x5c` (standard base64 DER),
 a certificate `purpose`, and an optional `at` timestamp. It checks signatures,
@@ -100,8 +111,11 @@ Have a CA sign the CSR, then import the chain with `POST /x509/certificates`:
 
 Consumers can import certificate selection, chain formatting, records and
 `X509Error` from `x509_certs`. `select_certificate` selects a certificate
-for a multikey and purpose whose validity covers the requested expiry,
-preferring the earliest expiry and then the earliest start date.
+for a multikey and purpose whose stored chain is valid from now through the
+requested expiry. That includes a stored root that x5c omits, because verifiers
+commonly reject a chain whose root has expired. Among qualifying certificates,
+the one whose chain expires first wins, then the one whose chain became valid
+first.
 
 ## Development
 
