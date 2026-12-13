@@ -832,6 +832,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#x509-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        X.509 Certificates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#developer-documentation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1517,6 +1528,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#x509-certificates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        X.509 Certificates
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#developer-documentation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1815,6 +1837,11 @@
 
 <h1 id="openid4vci-plugin-for-aca-py">OpenID4VCI Plugin for ACA-Py<a class="headerlink" href="#openid4vci-plugin-for-aca-py" title="Permanent link">&para;</a></h1>
 <p>This plugin implements <a href="https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html">OpenID4VCI 1.0</a>. This implementation follows the OpenID4VCI 1.0 final specification and is not backwards compatible with earlier drafts.</p>
+<h2 id="x509-certificates">X.509 Certificates<a class="headerlink" href="#x509-certificates" title="Permanent link">&para;</a></h2>
+<p>Multikey SD-JWT VC and mdoc issuance depend on the
+<a href="../x509_certs/">standalone X.509 plugin</a>. Add
+<code>--plugin x509_certs</code> to load its certificate and trust-anchor management
+routes.</p>
 <h2 id="developer-documentation">Developer Documentation<a class="headerlink" href="#developer-documentation" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -2342,13 +2369,13 @@ entry's <code>type</code> selects it:</p>
 <p>After cloning the repo and installing dependencies with <code>poetry install --all-extras</code>, you must install the <code>isomdl-uniffi</code> package separately. It provides the Rust-based ISO 18013-5 mDoc signing bindings and is not on PyPI — only pre-built wheels are available from GitHub releases.</p>
 <p>Pick the wheel for your platform:</p>
 <p><strong>macOS (Apple Silicon):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-macosx_11_0_arm64.whl
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-macosx_11_0_arm64.whl
 </code></pre></div></p>
 <p><strong>macOS (Intel):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-macosx_10_12_x86_64.whl
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-macosx_10_12_x86_64.whl
 </code></pre></div></p>
 <p><strong>Linux (x86_64):</strong>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>poetry<span class="w"> </span>run<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
 </code></pre></div></p>
 <p>Without this, importing <code>mso_mdoc</code> will fail with <code>ModuleNotFoundError: No module named 'isomdl_uniffi'</code>.</p>
 <h2 id="not-implemented">Not Implemented<a class="headerlink" href="#not-implemented" title="Permanent link">&para;</a></h2>
