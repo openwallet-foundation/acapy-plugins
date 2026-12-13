@@ -6,11 +6,13 @@ import re
 import time
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Union
 
 from acapy_agent.admin.request_context import AdminRequestContext
 from acapy_agent.core.profile import Profile
 from acapy_agent.wallet.jwt import JWTVerifyResult
+from acapy_agent.wallet.keys.manager import multikey_to_verkey
 from acapy_agent.wallet.util import bytes_to_b64
 from jsonpointer import EndOfList, JsonPointer, JsonPointerException
 from pydid import DIDUrl
@@ -32,6 +34,15 @@ from oid4vc.models.presentation import OID4VPPresentation
 from oid4vc.models.supported_cred import SupportedCredential
 from oid4vc.pop_result import PopResult
 from oid4vc.status_handler import StatusHandler
+from x509_certs import (
+    ANCHOR_PURPOSE_FOR,
+    X509Error,
+    X509TrustAnchorRecord,
+    embedded_x5c,
+    select_certificate,
+)
+from x509_certs.certs import load_pem_chain, load_x5c
+from x509_certs.verify import verify_chain
 
 LOGGER = logging.getLogger(__name__)
 # Certain claims, if present, are never to be included in the selective disclosures list.
@@ -145,19 +156,6 @@ class SdJwtCredIssueProcessor(Issuer, CredVerifier, PresVerifier):
         else:
             raise ValueError("Unsupported pop holder value")
 
-        # If an x5c cert chain is configured in vc_additional_data, use x5c
-        # as the key-identification header (RFC 7517 §4.7); x5c and kid are
-        # mutually exclusive.
-        x5c_chain = (supported.vc_additional_data or {}).get("x5c_cert_chain")
-        headers = {
-            "typ": supported.format,  # "vc+sd-jwt" or "dc+sd-jwt" per credential config
-            **(
-                {"x5c": x5c_chain}
-                if x5c_chain
-                else {"kid": ex_record.verification_method}
-            ),
-        }
-
         # exp can be provided in credential_subject or vc_additional_data;
         # default to 1 year from issuance if not set
         exp_seconds = (
@@ -165,13 +163,30 @@ class SdJwtCredIssueProcessor(Issuer, CredVerifier, PresVerifier):
             or supported.vc_additional_data.get("exp_seconds")
             or (365 * 24 * 3600)
         )
+        expires_at = current_time + int(exp_seconds)
+
+        # x5c replaces kid as the key-identification header (RFC 7517 §4.7); the
+        # two are mutually exclusive. With a signing_multikey the chain is
+        # selected for that key; a static chain would not match it. Otherwise
+        # use the chain configured in vc_additional_data, if any.
+        if ex_record.signing_multikey:
+            x5c_chain = await _issuer_x5c(context, ex_record.signing_multikey, expires_at)
+        else:
+            x5c_chain = (supported.vc_additional_data or {}).get("x5c_cert_chain")
+        headers = {"typ": supported.format}  # "vc+sd-jwt" or "dc+sd-jwt"
+        if x5c_chain:
+            headers["x5c"] = x5c_chain
+        elif ex_record.verification_method:
+            headers["kid"] = ex_record.verification_method
+
         claims = {
             **claims,
             "vct": vct,
-            "iss": ex_record.issuer_id,
             "iat": current_time,
-            "exp": current_time + int(exp_seconds),
+            "exp": expires_at,
         }
+        if ex_record.issuer_id:
+            claims["iss"] = ex_record.issuer_id
 
         status_handler = context.inject_or(StatusHandler)
         if status_handler:
@@ -193,8 +208,15 @@ class SdJwtCredIssueProcessor(Issuer, CredVerifier, PresVerifier):
         profile = context.profile
         did = ex_record.issuer_id
         ver_method = ex_record.verification_method
+        verkey = (
+            multikey_to_verkey(ex_record.signing_multikey)
+            if ex_record.signing_multikey
+            else None
+        )
         try:
-            cred = await sd_jwt_sign(sd_list, claims, headers, profile, did, ver_method)
+            cred = await sd_jwt_sign(
+                sd_list, claims, headers, profile, did, ver_method, verkey=verkey
+            )
             LOGGER.info("SD JWT VC CREDENTIAL: %s", cred)
             return cred
         except SDJWTError as error:
@@ -332,6 +354,7 @@ class SDJWTIssuerACAPy(SDJWTIssuer):
         verification_method: Optional[str] = None,
         add_decoy_claims: bool = False,
         serialization_format: str = "compact",
+        verkey: Optional[str] = None,
     ):
         """Initialize an SDJWTIssuerACAPy instance."""
         self._user_claims = user_claims
@@ -342,6 +365,7 @@ class SDJWTIssuerACAPy(SDJWTIssuer):
         self.headers = headers
         self.did = did
         self.verification_method = verification_method
+        self.verkey = verkey
 
         self._add_decoy_claims = add_decoy_claims
         self._serialization_format = serialization_format
@@ -354,6 +378,7 @@ class SDJWTIssuerACAPy(SDJWTIssuer):
             self.sd_jwt_payload,
             self.did,
             self.verification_method,
+            verkey=self.verkey,
         )
 
     async def issue(self) -> str:
@@ -368,6 +393,23 @@ class SDJWTIssuerACAPy(SDJWTIssuer):
 Unset = object()
 
 
+async def _issuer_x5c(
+    context: AdminRequestContext, multikey: str, expires_at: int
+) -> List[str]:
+    """x5c of the issuer certificate covering the credential's lifetime."""
+    async with context.profile.session() as session:
+        try:
+            record = await select_certificate(
+                session,
+                multikey,
+                "sd_jwt_vc_issuer",
+                datetime.fromtimestamp(expires_at, timezone.utc),
+            )
+        except X509Error as err:
+            raise CredProcessorError(str(err)) from err
+    return embedded_x5c(record)
+
+
 async def sd_jwt_sign(
     sd_list: List[str],
     claims: Dict[str, Any],
@@ -375,6 +417,8 @@ async def sd_jwt_sign(
     profile: Profile,
     did: Optional[str] = None,
     verification_method: Optional[str] = None,
+    *,
+    verkey: Optional[str] = None,
 ):
     """Compose and sign an sd-jwt."""
 
@@ -405,6 +449,7 @@ async def sd_jwt_sign(
         headers=headers,
         did=did,
         verification_method=verification_method,
+        verkey=verkey,
     ).issue()
 
 
@@ -456,11 +501,21 @@ class SDJWTVerifierACAPy(SDJWTVerifier):
         self.expected_aud = expected_aud
         self.expected_nonce = expected_nonce
 
+    async def _trust_x5c(self, x5c: List[str]) -> None:
+        """Require the chain to lead to an ``sd_jwt_vc_ca`` trust anchor."""
+        async with self.profile.session() as session:
+            records = await X509TrustAnchorRecord.query(
+                session, {"purpose": ANCHOR_PURPOSE_FOR["sd_jwt_vc_issuer"]}
+            )
+        anchors = [load_pem_chain(record.certificate_pem)[0] for record in records]
+        verify_chain(load_x5c(x5c), anchors, datetime.now(timezone.utc))
+
     async def _verify_sd_jwt(self):
         verified = await jwt_verify(
             self.profile,
             self._unverified_input_sd_jwt,
             issuer_bound=True,
+            x5c_trust=self._trust_x5c,
         )
         if verified.verified is False:
             raise CredProcessorError("Invalid signature")

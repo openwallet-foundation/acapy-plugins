@@ -2,6 +2,13 @@
 
 This plugin implements [OpenID4VCI 1.0][oid4vci]. This implementation follows the OpenID4VCI 1.0 final specification and is not backwards compatible with earlier drafts.
 
+## X.509 Certificates
+
+Multikey SD-JWT VC and mdoc issuance depend on the
+[standalone X.509 plugin](../x509_certs/README.md). Add
+`--plugin x509_certs` to load its certificate and trust-anchor management
+routes.
+
 ## Developer Documentation
 
 | Document | Description |
@@ -523,17 +530,17 @@ Pick the wheel for your platform:
 
 **macOS (Apple Silicon):**
 ```bash
-poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-macosx_11_0_arm64.whl
+poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-macosx_11_0_arm64.whl
 ```
 
 **macOS (Intel):**
 ```bash
-poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-macosx_10_12_x86_64.whl
+poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-macosx_10_12_x86_64.whl
 ```
 
 **Linux (x86_64):**
 ```bash
-poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.1.0-indicio.1/isomdl_uniffi-0.1.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+poetry run pip install https://github.com/Indicio-tech/isomdl-uniffi/releases/download/v0.2.0-indicio.2/isomdl_uniffi-0.2.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
 ```
 
 Without this, importing `mso_mdoc` will fail with `ModuleNotFoundError: No module named 'isomdl_uniffi'`.
