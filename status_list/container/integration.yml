@@ -1,4 +1,4 @@
-label: status_list
+label: status-list-integration
 
 admin: [0.0.0.0, 3001]
 admin-insecure-mode: true
@@ -7,18 +7,16 @@ inbound-transport:
   - [http, 0.0.0.0, 3000]
 outbound-transport: http
 endpoint:
-  - http://host.docker.internal:3000
+  - http://agent:3000
 
 plugin:
   - status_list.v1_0
+  - x509_certs
 
-genesis-url: http://test.bcovrin.vonx.io/genesis
-
+no-ledger: true
 auto-provision: true
-wallet-name: wallet-name
+wallet-type: askar
+wallet-name: status-list-integration
 wallet-key: wallet-key
 
 log-level: info
-
-auto-accept-invites: true
-auto-respond-messages: true

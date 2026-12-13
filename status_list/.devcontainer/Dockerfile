@@ -18,5 +18,5 @@ RUN curl -sSL https://install.python-poetry.org | python3 - \
 COPY pyproject.toml ./
 # COPY pyproject.toml poetry.lock ./
 RUN poetry config virtualenvs.create true \
-    && poetry install --no-root --no-interaction --with integration --extras "aca-py" \
+    && poetry install --no-root --no-interaction --with integration --all-extras \
     && rm -rf /root/.cache/pypoetry

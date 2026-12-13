@@ -14,6 +14,7 @@ from marshmallow import fields
 
 from .. import status_handler
 from ..config import Config
+from ..error import StatusListError
 from ..models import StatusListDef
 
 LOGGER = logging.getLogger(__name__)
@@ -58,9 +59,9 @@ async def publish_status_list(request: web.BaseRequest):
     try:
         published = []
         context: AdminRequestContext = request["context"]
-        config = Config.from_settings(context.profile.settings)
+        file_path = Config.from_settings(context.profile.settings).file_path
 
-        if config.file_path is None:
+        if file_path is None:
             raise web.HTTPBadRequest(
                 reason="Publishing is disabled: file_path is not configured"
             )
@@ -73,20 +74,17 @@ async def publish_status_list(request: web.BaseRequest):
             status_list = await status_handler.get_status_list(
                 context, definition, list_number
             )
-            # publish status list
-            if config.file_path is not None:
-                path = config.file_path.format(
-                    tenant_id=wallet_id,
-                    list_number=list_number,
-                )
-                signed = await status_handler.sign_status_list(
-                    context, definition, status_list
-                )
-                if signed.media_type == status_handler.STATUSLIST_CWT_MEDIA_TYPE:
-                    status_handler.write_to_file(f"{path}.cwt", signed.token)
-                else:
-                    status_handler.write_to_file(path, signed.token.encode("utf-8"))
-            # add status_list to published list
+            token, media_type = await status_handler.sign_status_list(
+                context, definition, status_list
+            )
+            is_cwt = media_type == status_handler.STATUSLIST_CWT_MEDIA_TYPE
+            path = file_path.format(
+                tenant_id=wallet_id,
+                list_number=list_number,
+                ext=".cwt" if is_cwt else ".jwt",
+            )
+            data = token.encode("utf-8") if isinstance(token, str) else token
+            status_handler.write_to_file(path, data)
             published.append(status_list)
 
         return web.json_response(
@@ -99,6 +97,9 @@ async def publish_status_list(request: web.BaseRequest):
 
     except StorageNotFoundError as err:
         raise web.HTTPNotFound(reason=err.roll_up) from err
+
+    except StatusListError as err:
+        raise web.HTTPBadRequest(reason=err.roll_up) from err
 
     except (StorageError, BaseModelError, BaseError) as err:
         raise web.HTTPInternalServerError(reason=err.roll_up) from err
