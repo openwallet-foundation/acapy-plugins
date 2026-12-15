@@ -61,7 +61,7 @@ Expected on first successful run:
 |---|---|
 | 1 | `git clone --depth 1 --branch v2.3.0 https://github.com/harrison314/BouncyHsm.git src` |
 | 2 | `make -C src/build_macos universal` → produces universal dylib (x86_64 + arm64) → copies into `./lib/` |
-| 3 | `podman compose` (or `docker compose`) `-f docker-compose.bouncyhsm.yml up -d --build` — server on 8080/8765 |
+| 3 | Starts the server with Compose, publishes ports 8080 and 8765 on `127.0.0.1` only, and waits for `/Slot` before reporting success |
 
 Re-run any time; each step is idempotent.
 

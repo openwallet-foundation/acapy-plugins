@@ -4,7 +4,7 @@
 #   docker compose -f docker-compose.bouncyhsm.yml up -d
 #   docker compose -f docker-compose.bouncyhsm.yml down
 #
-# The server exposes:
+# The server exposes on host loopback only:
 #   - :8080  Web admin UI + REST API
 #   - :8765  PKCS#11 TCP endpoint (target of the native .dylib client)
 #
@@ -20,8 +20,8 @@ services:
         BOUNCYHSM_VERSION: "2.3.0"
     image: pkcs11_signer/bouncyhsm:2.3.0
     ports:
-      - "8080:8080"
-      - "8765:8765"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8765:8765"
     volumes:
       - bouncyhsm_data:/var/BouncyHsm
     restart: unless-stopped

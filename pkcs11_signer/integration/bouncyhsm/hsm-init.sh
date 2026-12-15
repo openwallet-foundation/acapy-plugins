@@ -36,15 +36,25 @@ else
         echo "hsm-init: failed to inspect BouncyHsm slots (jq exit ${jq_status})" >&2
         exit "$jq_status"
     fi
-    curl -sf -X POST "${BOUNCY_HSM_HTTP}/Slot" \
+    token_payload=$(jq -n \
+        --arg token_label "$TOKEN_LABEL" --arg user_pin "$USER_PIN" --arg so_pin "$SO_PIN" '
+        {
+            Description: "pkcs11_signer integration test token",
+            Token: {
+                Label: $token_label,
+                UserPin: $user_pin,
+                SoPin: $so_pin,
+                SerialNumber: "pkcs11test01",
+                SimulateHwRng: false,
+                SimulateQualifiedArea: false
+            }
+        }
+    ')
+    curl -fsS -X POST "${BOUNCY_HSM_HTTP}/Slot" \
         -H 'Content-Type: application/json' \
-        -d "{\"Description\":\"pkcs11_signer integration test token\",
-             \"Token\":{\"Label\":\"${TOKEN_LABEL}\",
-                        \"UserPin\":\"${USER_PIN}\",
-                        \"SoPin\":\"${SO_PIN}\",
-                        \"SerialNumber\":\"pkcs11test01\",
-                        \"SimulateHwRng\":false,
-                        \"SimulateQualifiedArea\":false}}"
+        --data-binary @- <<EOF
+$token_payload
+EOF
     echo "hsm-init: created token ${TOKEN_LABEL}"
 fi
 

@@ -4,7 +4,7 @@
 # Idempotent: safe to re-run. Does three things:
 #   1. Clone/refresh BouncyHsm source at the pinned version.
 #   2. Build the native PKCS#11 .dylib (universal: arm64 + x86_64).
-#   3. Start the BouncyHsm server container.
+#   3. Start the BouncyHsm server container and wait for its REST API.
 #
 # After this runs, `poetry run python integration/bouncyhsm/devtools/verify_bouncyhsm.py`
 # confirms the round-trip.
@@ -48,6 +48,15 @@ echo "    -> $HERE/$LIB_DIR/BouncyHsm.Pkcs11Lib.dylib"
 
 echo "[3/3] Starting BouncyHsm server ($CONTAINER_ENGINE)..."
 "$CONTAINER_ENGINE" compose -f docker-compose.bouncyhsm.yml up -d --build
+
+SLOT_URL="http://localhost:8080/Slot"
+echo "Waiting for BouncyHsm at $SLOT_URL..."
+if ! curl --fail --silent --show-error --output /dev/null \
+    --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 30 --max-time 2 \
+    "$SLOT_URL"; then
+    echo "ERROR: BouncyHsm did not become ready at $SLOT_URL" >&2
+    exit 1
+fi
 
 echo
 echo "Done. Verify with:"
