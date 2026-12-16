@@ -11,7 +11,7 @@ pytest = "^9.1.1"
 pytest-asyncio = "^1.2.0"
 requests = "^2.32.0"
 # Verifies signatures returned by the admin API.
-cryptography = "<51.0.0"
+cryptography = "<52.0.0"
 
 [tool.poetry.group.dev.dependencies]
 
