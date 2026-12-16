@@ -12,7 +12,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: github.repository == 'openwallet-foundation/acapy-plugins'
+    if: github.repository == 'digital-credential-frameworks/acapy-plugins'
     steps:
       - uses: actions/checkout@v7
         with:
